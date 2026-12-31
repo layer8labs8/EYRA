@@ -197,7 +197,7 @@ pub fn scan_uia(
     // EYRA_UIA_WALKER=1 forces the walker for troubleshooting.
     if let Some(h) = hwnd {
         if std::env::var_os("EYRA_UIA_WALKER").is_none() {
-            if let Ok(res) = scan_uia_subtree(&ctx, h, clip_rect, max_elements, max_depth) {
+            if let Ok(res) = scan_uia_subtree(&ctx, h, clip_rect, max_elements) {
                 return Ok(res);
             }
         }
@@ -264,12 +264,16 @@ pub fn scan_uia(
     })
 }
 
+/// Web apps (Electron, React sites) nest their content 20+ levels deep. The cached scan has the
+/// whole tree in memory already, so walking deeper costs nothing; this only stops runaway trees.
+/// The walker keeps the caller's lower `max_depth`, because each step there is a cross-process call.
+const CACHED_TREE_MAX_DEPTH: usize = 100;
+
 fn scan_uia_subtree(
     ctx: &UiaCtx,
     hwnd: usize,
     clip_rect: Rect,
     max_elements: usize,
-    max_depth: usize,
 ) -> Result<UiaScanResult> {
     let root = unsafe {
         ctx.uia
@@ -292,7 +296,7 @@ fn scan_uia_subtree(
                 elements.push(ui_el);
             }
         }
-        if depth >= max_depth {
+        if depth >= CACHED_TREE_MAX_DEPTH {
             continue;
         }
         unsafe {

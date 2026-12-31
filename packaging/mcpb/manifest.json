@@ -37,7 +37,7 @@
     },
     {
       "name": "see",
-      "description": "Read a window or screen as compact numbered UI elements (#id role name [x,y,w,h]) using UIA + WinRT OCR fallback. Typically 50-90% fewer tokens than a screenshot and gives exact click coordinates."
+      "description": "Read a window or screen as compact numbered UI elements (#id role name @x,y) using UIA + WinRT OCR fallback. Typically 50-90% fewer tokens than a screenshot and gives exact click coordinates."
     },
     {
       "name": "see_diff",

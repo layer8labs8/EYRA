@@ -3,7 +3,7 @@
 The `eyra` MCP server lets you see, hear and operate the Windows desktop. Follow this order to keep token use low:
 
 1. **Find the window:** `list_windows`.
-2. **Look as text, not pixels:** `see(window=..., interactive_only=true, coords="center")` returns a numbered map such as `#2 inp "Search" @700,48`.
+2. **Look as text, not pixels:** `see(window=..., interactive_only=true)` returns a numbered map such as `#2 inp "Search" @700,48`. Runs of buttons share a line (`btns #3 "Copy" #4 "Cut"`): click them by `#id`.
 3. **Act by `#id`:** `click(id=...)`, `type_text(id=..., text=...)`. These use background UI Automation first, so the mouse doesn't move.
 4. **Observe the result:** `see_diff(window=...)` returns only added (`+`), changed (`~`) and removed (`-`) elements, usually under 40 tokens. `#id`s always refer to the latest `see`/`see_diff` of that window.
 5. **No UI Automation tree** (games, canvas, remote desktop): use `see(mode="ocr")`.

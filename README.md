@@ -62,11 +62,12 @@ File Explorer showing a very large folder is the slowest case tested: ~195 ms.
 
 Each window is compared with one screenshot of the same window (image tokens = w·h/750). Text tokens are estimated as chars/4.
 
-| Window (screenshot cost) | `see` | `interactive_only` | `interactive_only` + `coords="center"` | `see_diff` (no change) |
-|---|---|---|---|---|
-| Chrome, dense GitHub repo page, 1036×701 (~969) | ~1,137 | ~1,065 | **~901 (−7%)** | **~42 (−96%)** |
-| Electron desktop app, 1366×728 (~1,326) | ~675 | ~603 | **~528 (−60%)** | **~28 (−98%)** |
-| Windows desktop / Explorer, 1366×768 (~1,399) | ~294 | ~294 | **~250 (−82%)** | **~31 (−98%)** |
+| Window (screenshot cost) | `see` (default) | `interactive_only` | `see_diff` (no change) |
+|---|---|---|---|
+| Chrome, dense GitHub repo page, 1036×703 (~972) | ~923 (−5%) | ~856 (−12%) | **~42 (−96%)** |
+| File Explorer, Details view, 1366×728 (~1,326) | ~712 (−46%) | ~662 (−50%) | **~29 (−98%)** |
+| Electron desktop app, 1366×728 (~1,326) | ~1,096 (−17%) | ~859 (−35%) | **~30 (−98%)** |
+| Windows desktop, 1366×768 (~1,399) | ~363 (−74%) | ~363 (−74%) | **~31 (−98%)** |
 
 **How to read this:**
 - The first look at a very dense web page costs about as much as a screenshot, but it gives exact `#id`s and coordinates instead of pixels to guess.
@@ -84,14 +85,13 @@ Five scripted desktop tasks, 5 runs each (Windows 10, 1366x768). The steps are s
 
 | Task | Success | Tool calls | Tokens (EYRA) | Same observations as screenshots | Time |
 |---|---|---|---|---|---|
-| Type a sentence into Notepad and confirm it | 5/5 | 3 | 200 | 699 | 0.2 s |
-| Open Notepad's Edit menu and read its items | 5/5 | 5 | 340 | 699 | 0.6 s |
-| Fill a form field, tick a checkbox, press a button | 5/5 | 5 | 193 | 276 | 0.9 s |
-| Find three files in a File Explorer folder | 5/5 | 1 | 891 | 561 | 1.4 s |
-| Wait for a status label to change and read it | 5/5 | 3 | 138 | 276 | 2.3 s |
+| Type a sentence into Notepad and confirm it | 5/5 | 3 | 165 | 699 | 0.2 s |
+| Open Notepad's Edit menu and read its items | 5/5 | 5 | 308 | 699 | 0.6 s |
+| Fill a form field, tick a checkbox, press a button | 5/5 | 5 | 185 | 276 | 0.9 s |
+| Find three files in a File Explorer folder | 5/5 | 1 | 671 | 1,326 | 1.5 s |
+| Wait for a status label to change and read it | 5/5 | 3 | 130 | 276 | 2.4 s |
 
-All 25 runs succeeded. List-heavy windows such as File Explorer cost more than a screenshot on the first look (the navigation pane and ribbon are listed too); the savings come from the steps after it. Reproduce with `powershell -ExecutionPolicy Bypass -File bench
-un-tasks.ps1`.
+All 25 runs succeeded. The text cost of a window depends on what it shows, a screenshot's on its size: a small File Explorer window can still cost more as text than as a screenshot on the first look. The savings come from the steps after it. Reproduce with `powershell -ExecutionPolicy Bypass -File bench\run-tasks.ps1`.
 
 ## When to use EYRA (and when not)
 
@@ -205,7 +205,7 @@ The server negotiates MCP revisions `2025-06-18`, `2025-03-26` and `2024-11-05`.
 | Tool | What it does | Key arguments |
 |---|---|---|
 | `list_windows` | Visible windows: hwnd, process, title, rect, flags | — |
-| `see` | Numbered UI element map (UIA, OCR fallback); includes open popup menus | `window`, `mode` = auto/uia/ocr/both, `interactive_only`, `coords` = rect/center, `max_elements`, `ocr_lang` |
+| `see` | Numbered UI element map (UIA, OCR fallback); includes open popup menus | `window`, `mode` = auto/uia/ocr/both, `interactive_only`, `coords` = center/rect, `max_elements`, `ocr_lang` |
 | `see_diff` | Only `+` added, `~` changed and `-` removed elements since the last `see` of **that window** | same as `see` |
 | `screenshot` | Compact JPEG/PNG, including occluded windows | `window`, `crop`, `max_width`, `quality`, `diff_only`, `som` |
 | `wait_change` | Blocks until the pixels change (page load, animation end) | `window`, `timeout_ms`, `threshold_pct` |
@@ -231,15 +231,23 @@ The server negotiates MCP revisions `2025-06-18`, `2025-03-26` and `2024-11-05`.
 ### Reading the element map
 
 ```text
-#12 btn "Save" (disabled) [840,610,90,32]
- │   │    │       │          └ x,y,width,height in screen pixels
+#12 btn "Save" (disabled) @885,626
+ │   │    │       │          └ click point in screen pixels
  │   │    │       └ state: focused, disabled, checked, unchecked, mixed, selected
  │   │    └ accessible name (val="…" follows when an input has a value)
  │   └ role: btn inp lnk chk rad cmb tab mnu itm sld hdr txt img doc pwd ocr el
  └ id: pass it to click / type_text
 ```
 
-With `coords="center"` the position is printed as the click point only (`#12 btn "Save" (disabled) @885,626`), which is the cheapest format.
+To save tokens, repeated controls share a line:
+
+```text
+btns #3 "Copy" #4 "Paste" #5 "Cut"            three or more buttons in a row: click them by #id
+disabled btns "Undo" "Redo"                   can't be clicked now, so no #id
+#68 itm "report.txt" @473,216 | 31.12.2026 19:45 | Text Document | 4 KB     a file row and its columns
+```
+
+`coords="rect"` prints every element on its own line with `[x,y,width,height]` instead.
 
 `#id`s come from the **most recent `see`/`see_diff`** of that window, so call `see_diff` again after the UI changes. Open popup menus (File/Edit menus, context menus) are part of the window's map.
 
@@ -247,7 +255,7 @@ With `coords="center"` the position is printed as the click point only (`#12 btn
 
 ```powershell
 eyra windows
-eyra see --window Chrome --interactive-only --coords center
+eyra see --window Chrome --interactive-only
 eyra diff --window Chrome
 eyra screenshot --window Chrome --som --out som.jpg
 eyra click --id 5
@@ -315,7 +323,7 @@ The confirmation dialog appears on your desktop and the tool call waits for your
 |---|---|
 | `see` says the window is minimized | Restore it first with `focus_window`. |
 | `see` returns nearly nothing for a game, canvas or remote desktop | There is no UIA tree there. Use `mode="ocr"`; `auto` already falls back to OCR below 5 elements. |
-| In a browser, `see` lists only the tabs and toolbar, with `NOTE browser page not rendered yet` | Chrome and Edge don't draw a page whose window is fully covered or still loading. Call `focus_window`, then `see` again. |
+| In a browser, `see` lists only the tabs and toolbar, with `NOTE browser page not rendered yet` | The browser hasn't exposed the page to accessibility tools: it is still loading, or something kept it from being shown (seen, for example, while another automation tool's overlay covered the screen). Call `focus_window`, then `see` again; if it stays that way, use `screenshot`. |
 | Text drawn on a `<canvas>` (charts, whiteboards, some editors) is missing | Canvas has no accessibility tree. Use `mode="both"` to add OCR to the page's own elements. |
 | OCR misses your language | Run `eyra ocr-langs`, then install the language's OCR pack in Windows Settings → Time & Language → Language, and pass `ocr_lang`. |
 | Clicks or typing do nothing in an admin window | Windows UIPI blocks input to elevated windows from a non-elevated process. Run eyra elevated, or the target app non-elevated. |
