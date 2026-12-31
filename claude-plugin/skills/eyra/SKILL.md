@@ -8,7 +8,7 @@ description: Use when the user wants Claude to look at, read, or operate a Windo
 EYRA's tools see the Windows desktop as text, hear audio, and drive the mouse and keyboard. Follow this order to keep token use low:
 
 1. **Find the window:** call `list_windows`.
-2. **Look as text, not pixels:** call `see(window=..., interactive_only=true, coords="center")`. It returns a numbered map such as `#2 inp "Search" @700,48`.
+2. **Look as text, not pixels:** call `see(window=..., interactive_only=true)`. It returns a numbered map such as `#2 inp "Search" @700,48`. Runs of buttons share a line (`btns #3 "Copy" #4 "Cut"`): click them by `#id`.
 3. **Act by `#id`:** call `click(id=...)` or `type_text(id=..., text=...)`. These use background UI Automation first, so the mouse doesn't move.
 4. **Check the result:** call `see_diff(window=...)`. It returns only added (`+`), changed (`~`) and removed (`-`) elements, usually under 40 tokens. `#id`s always refer to the latest `see` or `see_diff` of that window.
 5. **Apps without a UI Automation tree** (games, canvas, remote desktop): call `see(mode="ocr")`.

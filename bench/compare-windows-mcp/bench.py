@@ -38,7 +38,7 @@ class Eyra:
     def again(s, h, dom=False): return s.m.tool("see_diff", window=hex(h), **s.k)
     def find(s, t, role, name): 
         r = {"edit": "inp", "check": "chk", "button": "btn", "menu": "mnu"}[role]
-        m = re.search(rf'#(\d+) {r} "{name}', t); 
+        m = re.search(rf'#(\d+) {r} "{name}', t) or (r == "btn" and re.search(rf'#(\d+) "{name}', t))   # or inside a "btns" line
         if not m: raise RuntimeError(f"{role} {name!r} not in observation")
         return int(m[1])
     def menus(s, t): return [(int(a), n) for a, n in re.findall(r'#(\d+) mnu "([^"]+)"', t) if n != "System"]

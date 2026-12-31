@@ -103,8 +103,8 @@ pub enum Command {
         max_elements: usize,
         #[arg(long)]
         interactive_only: bool,
-        /// Position format: rect ([x,y,w,h]) or center (@x,y, fewer tokens).
-        #[arg(long, default_value = "rect")]
+        /// Position format: center (@x,y, button runs share a line) or rect ([x,y,w,h] for every element).
+        #[arg(long, default_value = "center")]
         coords: String,
         #[arg(long)]
         ocr_lang: Option<String>,
@@ -122,8 +122,8 @@ pub enum Command {
         max_elements: usize,
         #[arg(long)]
         interactive_only: bool,
-        /// Position format: rect ([x,y,w,h]) or center (@x,y, fewer tokens).
-        #[arg(long, default_value = "rect")]
+        /// Position format: center (@x,y, button runs share a line) or rect ([x,y,w,h] for every element).
+        #[arg(long, default_value = "center")]
         coords: String,
     },
 
@@ -1079,7 +1079,7 @@ fn run_benchmark(state: &mut AppState, window: Option<String>) -> Result<()> {
         max_depth: 14,
         ocr_lang: None,
         interactive_only: false,
-        coords: CoordStyle::Rect,
+        coords: CoordStyle::Center,
     };
 
     let snap = see(state, &see_opts)?;
@@ -1094,15 +1094,14 @@ fn run_benchmark(state: &mut AppState, window: Option<String>) -> Result<()> {
         },
     )?;
     let inter_tokens = estimate_text_tokens(&inter_snap.to_compact_text());
-    let lean_snap = see(
+    let rect_snap = see(
         state,
         &SeeOptions {
-            interactive_only: true,
-            coords: CoordStyle::Center,
+            coords: CoordStyle::Rect,
             ..see_opts.clone()
         },
     )?;
-    let lean_tokens = estimate_text_tokens(&lean_snap.to_compact_text());
+    let rect_tokens = estimate_text_tokens(&rect_snap.to_compact_text());
 
     // Re-baseline with the full snapshot so the diff below compares like with like
     see(state, &see_opts)?;
@@ -1146,7 +1145,7 @@ fn run_benchmark(state: &mut AppState, window: Option<String>) -> Result<()> {
     };
     let savings_see = savings(see_tokens);
     let savings_inter = savings(inter_tokens);
-    let savings_lean = savings(lean_tokens);
+    let savings_rect = savings(rect_tokens);
     let savings_diff = savings(diff_tokens);
 
     println!("=== eyra Token & Latency Benchmark ===");
@@ -1190,8 +1189,8 @@ fn run_benchmark(state: &mut AppState, window: Option<String>) -> Result<()> {
         savings_inter
     );
     println!(
-        "eyra see interactive_only + coords=center: ~{} tokens -> {:.1}% token savings",
-        lean_tokens, savings_lean
+        "eyra see coords=rect: ~{} tokens -> {:.1}% token savings",
+        rect_tokens, savings_rect
     );
     println!(
         "eyra see_diff:     ~{} tokens -> {:.1}% token savings",

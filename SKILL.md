@@ -13,7 +13,7 @@ description: >-
 
 1. **Start with text, not screenshots (exact coordinates; 20–80% fewer tokens on the first look):**
    - Call `list_windows` to find the target window (`hwnd`, process, title).
-   - Call `see(window=..., mode="auto", interactive_only=true, coords="center")` to get the cheapest compact numbered map (`#1 btn "Pause" @412,630`, `#2 inp "Search" @700,48`). Use `coords="rect"` (the default) only when you need element sizes.
+   - Call `see(window=..., mode="auto", interactive_only=true)` to get the cheapest compact numbered map (`#1 btn "Pause" @412,630`, `#2 inp "Search" @700,48`; button runs share a line: `btns #3 "Copy" #4 "Cut"`). Use `coords="rect"` only when you need element sizes.
    - On subsequent turns in the same window, call `see_diff` instead of `see` (~97% token savings; usually under 40 tokens). Element `#id`s refer to the latest `see`/`see_diff` of that window.
 2. **Use L2 WinRT OCR when UIA is sparse:**
    - For Electron/canvas/game windows where `see(mode="uia")` returns only titlebar controls, call `see(window=..., mode="ocr")` to get exact bounding boxes for visible text with zero image tokens.

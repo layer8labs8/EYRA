@@ -248,10 +248,15 @@ pub fn resolve_target(
         }) {
             return Ok(CaptureTarget::Window(w.clone()));
         }
-        if let Some(w) = wins
-            .iter()
-            .find(|w| w.title.to_ascii_lowercase().contains(&low))
-        {
+        if let Some(w) = wins.iter().find(|w| {
+            // Listed titles have invisible marks removed, so match them that way too
+            let title: String = w
+                .title
+                .chars()
+                .filter(|c| !crate::types::is_invisible_mark(*c))
+                .collect();
+            title.to_ascii_lowercase().contains(&low) || w.title.to_ascii_lowercase().contains(&low)
+        }) {
             return Ok(CaptureTarget::Window(w.clone()));
         }
         if let Some(w) = wins

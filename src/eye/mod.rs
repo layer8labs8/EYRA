@@ -45,7 +45,7 @@ impl Default for SeeOptions {
             max_depth: 14,
             ocr_lang: None,
             interactive_only: false,
-            coords: CoordStyle::Rect,
+            coords: CoordStyle::default(),
         }
     }
 }

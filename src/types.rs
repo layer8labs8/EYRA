@@ -237,18 +237,18 @@ impl SeeMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CoordStyle {
-    /// `[x,y,w,h]` (default)
-    #[default]
+    /// `[x,y,w,h]` for every element
     Rect,
-    /// `@cx,cy`: the click point only, roughly a third fewer tokens on dense pages
+    /// `@cx,cy`: the click point only, and runs of plain buttons share one line (default)
+    #[default]
     Center,
 }
 
 impl CoordStyle {
     pub fn parse(s: &str) -> Self {
         match s.trim().to_ascii_lowercase().as_str() {
-            "center" | "centre" | "point" => Self::Center,
-            _ => Self::Rect,
+            "rect" | "box" => Self::Rect,
+            _ => Self::Center,
         }
     }
 }
@@ -292,7 +292,7 @@ impl SeeSnapshot {
             }
             if self.page_not_ready {
                 out.push_str(
-                    "NOTE browser page not rendered yet (window covered or still loading): \
+                    "NOTE browser page not rendered yet (still loading, or hidden by the browser): \
                      call focus_window(window), then look again\n",
                 );
             }
@@ -324,11 +324,92 @@ impl SeeSnapshot {
             return out;
         }
 
-        for el in &self.elements {
-            out.push_str(&el.to_compact_line_with(self.coords));
+        write_elements(&mut out, &self.elements, self.coords);
+        out
+    }
+}
+
+/// Toolbars and ribbons are long runs of buttons an agent only ever clicks by #id. A run of at
+/// least this many shares one line instead of repeating the role and position for each.
+const BUTTON_RUN_MIN: usize = 3;
+
+/// File Explorer's Details view reports a file as an item followed by one edit box per column, the
+/// first repeating the file's name. Returns how many such cells follow `els[0]`. Real text boxes
+/// inside a list item don't start with one that repeats the item's name, so they keep their lines.
+fn details_cells(els: &[UiElement]) -> usize {
+    let row = &els[0];
+    if row.role != "itm" || row.name.trim().is_empty() {
+        return 0;
+    }
+    let same_row = |c: &UiElement| {
+        let mid = c.rect.y + c.rect.h / 2;
+        c.role == "inp" && !c.is_password && mid >= row.rect.y && mid < row.rect.y + row.rect.h
+    };
+    match els.get(1) {
+        Some(c) if same_row(c) && c.value.as_deref() == Some(row.name.as_str()) => {
+            els[1..].iter().take_while(|c| same_row(c)).count()
+        }
+        _ => 0,
+    }
+}
+
+fn write_elements(out: &mut String, elements: &[UiElement], coords: CoordStyle) {
+    let plain_button = |el: &UiElement| {
+        el.role == "btn"
+            && !el.name.trim().is_empty()
+            && el
+                .value
+                .as_ref()
+                .is_none_or(|v| v.is_empty() || v.trim() == el.name)
+            && matches!(el.state.as_deref(), None | Some("") | Some("disabled"))
+    };
+    let mut i = 0;
+    while i < elements.len() {
+        let run = if coords == CoordStyle::Center {
+            elements[i..]
+                .iter()
+                .take_while(|el| plain_button(el))
+                .count()
+        } else {
+            0
+        };
+        if run < BUTTON_RUN_MIN {
+            out.push_str(&elements[i].to_compact_line_with(coords));
+            let cells = if coords == CoordStyle::Center {
+                details_cells(&elements[i..])
+            } else {
+                0
+            };
+            // The first cell repeats the item's name; empty cells say nothing
+            for cell in elements[i + 1..=i + cells].iter().skip(1) {
+                let text = truncate_clean(cell.value.as_deref().unwrap_or(""), 60);
+                if !text.is_empty() {
+                    let _ = write!(out, " | {}", text);
+                }
+            }
+            out.push('\n');
+            i += 1 + cells;
+            continue;
+        }
+        let (off, on): (Vec<_>, Vec<_>) = elements[i..i + run]
+            .iter()
+            .partition(|el| el.state.as_deref() == Some("disabled"));
+        if !on.is_empty() {
+            out.push_str("btns");
+            for el in on {
+                let _ = write!(out, " #{} \"{}\"", el.id, truncate_clean(&el.name, 80));
+            }
             out.push('\n');
         }
-        out
+        // Nothing can be clicked here until it is enabled (and then it has a new #id)
+        if !off.is_empty() {
+            out.push_str("disabled btns");
+            for el in off {
+                let _ = write!(out, " \"{}\"", truncate_clean(&el.name, 80));
+            }
+            out.push('\n');
+        }
+        i += run;
     }
 }
 
@@ -352,9 +433,17 @@ impl CapturedFrame {
     }
 }
 
+/// Zero-width space, byte-order mark and text-direction marks. Windows puts them in dates, paths
+/// and some titles ("Microsoft\u{200B} Edge"); they are invisible, cost tokens and break matching.
+/// Joiners (U+200C/U+200D) stay: they change how Persian text and emoji read.
+pub fn is_invisible_mark(c: char) -> bool {
+    matches!(c, '\u{200B}' | '\u{200E}' | '\u{200F}' | '\u{202A}'..='\u{202E}' | '\u{2066}'..='\u{2069}' | '\u{FEFF}')
+}
+
 pub fn truncate_clean(s: &str, max_chars: usize) -> String {
     let cleaned: String = s
         .chars()
+        .filter(|c| !is_invisible_mark(*c))
         .map(|c| match c {
             '\n' | '\r' | '\t' => ' ',
             '"' => '\'',
@@ -482,8 +571,80 @@ mod tests {
             el.to_compact_line_with(CoordStyle::Rect),
             "#4 btn \"Save\" [100,200,80,30]"
         );
-        assert_eq!(CoordStyle::parse("CENTER"), CoordStyle::Center);
-        assert_eq!(CoordStyle::parse("anything"), CoordStyle::Rect);
+        assert_eq!(CoordStyle::parse("RECT"), CoordStyle::Rect);
+        assert_eq!(CoordStyle::parse("anything"), CoordStyle::Center);
+    }
+
+    #[test]
+    fn button_runs_share_a_line_and_keep_every_id() {
+        let el = |id: u32, role: &str, name: &str, state: Option<&str>| UiElement {
+            id,
+            role: role.into(),
+            name: name.into(),
+            value: None,
+            state: state.map(Into::into),
+            rect: Rect::new(id as i32 * 10, 0, 8, 8),
+            source: ElementSource::Uia,
+            is_password: false,
+            is_interactive: true,
+            runtime_id: vec![],
+        };
+        let els = vec![
+            el(1, "btn", "Copy", None),
+            el(2, "btn", "Paste", Some("disabled")),
+            el(3, "btn", "Cut", None),
+            el(4, "btn", "", None),
+            el(5, "btn", "OK", None),
+            el(6, "inp", "Name", None),
+        ];
+        let mut lean = String::new();
+        write_elements(&mut lean, &els, CoordStyle::Center);
+        assert_eq!(
+            lean,
+            "btns #1 \"Copy\" #3 \"Cut\"\ndisabled btns \"Paste\"\n\
+             #4 btn \"\" @44,4\n#5 btn \"OK\" @54,4\n#6 inp \"Name\" @64,4\n"
+        );
+        // rect keeps one line and a position per element
+        let mut full = String::new();
+        write_elements(&mut full, &els, CoordStyle::Rect);
+        assert_eq!(full.lines().count(), 6);
+        assert!(full.contains("#2 btn \"Paste\" (disabled) [20,0,8,8]"));
+    }
+
+    #[test]
+    fn details_view_rows_fold_but_real_text_boxes_do_not() {
+        let el = |id: u32, role: &str, name: &str, value: Option<&str>, y: i32| UiElement {
+            id,
+            role: role.into(),
+            name: name.into(),
+            value: value.map(Into::into),
+            state: None,
+            rect: Rect::new(0, y, 100, 20),
+            source: ElementSource::Uia,
+            is_password: false,
+            is_interactive: true,
+            runtime_id: vec![],
+        };
+        let els = vec![
+            el(1, "itm", "a.txt", None, 0),
+            el(2, "inp", "Name", Some("a.txt"), 0),
+            el(3, "inp", "Date", Some("\u{200E}31.\u{200E}12.2026"), 0),
+            el(4, "inp", "Size", Some(""), 0),
+            el(5, "inp", "Search", Some("a.txt"), 40),
+            el(6, "itm", "Guest", None, 60),
+            el(7, "inp", "First name", Some("Ann"), 60),
+        ];
+        let mut out = String::new();
+        write_elements(&mut out, &els, CoordStyle::Center);
+        assert_eq!(
+            out,
+            "#1 itm \"a.txt\" @50,10 | 31.12.2026\n#5 inp \"Search\" val=\"a.txt\" @50,50\n\
+             #6 itm \"Guest\" @50,70\n#7 inp \"First name\" val=\"Ann\" @50,70\n"
+        );
+        assert_eq!(
+            truncate_clean("Microsoft\u{200B} Edge", 80),
+            "Microsoft Edge"
+        );
     }
 
     #[test]

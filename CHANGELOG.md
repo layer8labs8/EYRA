@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **Content missing in deeply nested apps:** `see` stopped 14 levels down, so Electron apps and some
+  web pages lost most of their content (one Electron window listed 16 of its 106 elements). The limit
+  is gone for window scans, at no extra time.
+- Windows can be found by title when Windows puts invisible characters in it (Microsoft Edge).
+
+### Changed
+- **Fewer tokens on the first look** (File Explorer: 1,212 to 712). Three or more buttons in a row
+  share one `btns` line, disabled ones are listed by name only, a file row in Details view is one line,
+  and invisible text-direction marks are dropped.
+- `coords="center"` is now the default for `see` and `see_diff` (MCP, CLI and bridge).
+  `coords="rect"` gives the previous output: one line and a full rectangle per element.
+
+### Docs
+- `bench/compare-windows-mcp`: the same six tasks through EYRA and Windows-MCP.
+- The 0.4.0 note said a covered Chrome window doesn't render its page. That isn't generally true:
+  covered windows were read fine in later tests. README corrected.
+
 ## 0.4.0
 
 ### Benchmark and fixes it found
