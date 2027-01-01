@@ -2,12 +2,19 @@
   <img src="assets/eyra-banner.jpg" alt="EYRA — Eye + Ear + Action" width="760"/>
 </p>
 
-<h1 align="center">EYRA</h1>
+<h1 align="center">EYRA: Windows MCP server for AI agents</h1>
 <p align="center">
-  <strong>Eye + Ear + Action</strong> for AI agents on Windows.<br/>
-  One ~1.9 MB pure-Rust binary that is an <strong>MCP server</strong>, an <strong>agent skill</strong> and a <strong>CLI</strong>.<br/>
-  It sees any window as compact text, hears system audio and the microphone, and drives the mouse and keyboard.<br/>
-  Works with any MCP-capable agent: <strong>Gemini</strong> (Antigravity, Gemini CLI), <strong>Claude</strong> (Claude Code, Claude Desktop), <strong>Cursor</strong>, VS Code and others.
+  <strong>Eye + Ear + Action</strong>: EYRA lets an AI agent read any Windows app as compact text, hear system audio and the microphone, and control the mouse and keyboard.<br/>
+  Computer use without a screenshot on every step, in one ~2 MB Rust file. No Python, no API keys, and EYRA itself sends nothing over the network.<br/>
+  Works with any MCP-capable agent: <strong>Gemini</strong> (Antigravity, Gemini CLI), <strong>Claude</strong> (Claude Code, Claude Desktop), <strong>Cursor</strong>, VS Code, Windsurf and others.
+</p>
+
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#eyra-vs-windows-mcp">Comparison</a> ·
+  <a href="#mcp-tools-16">Tools</a> ·
+  <a href="#security-model">Security</a> ·
+  <a href="#troubleshooting">Troubleshooting</a>
 </p>
 
 <p align="center">
@@ -29,16 +36,16 @@ https://github.com/user-attachments/assets/023b3238-3dee-4a1b-b20c-65e0447f14b8
 Most computer-use agents send a full screenshot on every step and then guess pixel coordinates. EYRA reads what Windows already knows about the screen. Example `see` output (abridged):
 
 ```text
-WIN hwnd=0x3C051E proc=chrome.exe title="New repository - Google Chrome" mode=uia ms=22
-#15 inp "Address and search bar" val="github.com/new" [158,46,1060,34]
-#49 cmb "Owner" val="octocat" [325,333,150,32]
-#51 inp "Repository name *" (focused) [496,333,530,32]
-#68 chk "Add README" (unchecked) [978,682,42,24]
+WIN hwnd=0x3C051E proc=chrome.exe title="New repository - Google Chrome" mode=uia
+#15 inp "Address and search bar" val="github.com/new" @688,63
+#49 cmb "Owner" val="octocat" @400,349
+#51 inp "Repository name *" (focused) @761,349
+#68 chk "Add README" (unchecked) @999,694
 ```
 
 - **Exact, not guessed.** The text and coordinates come from the OS accessibility tree, so the agent doesn't have to estimate them from pixels. `click(id=51)` hits the right control.
-- **Fewer tokens.** A text map of the UI is cheaper than a screenshot. `see_diff` returns only what changed, typically **under 40 tokens per step**.
-- **Not just the web: the whole Windows desktop.** Any browser (Chrome, Edge, Firefox, Brave; including logged-in tabs), File Explorer, Office, Settings, Notepad, Electron apps (VS Code, Discord, Slack, Telegram), canvases, games and video (through OCR). No browser extension, per-site API or cloud service.
+- **Fewer tokens.** The first look at a window cost 5–74% fewer tokens than a screenshot of it in our measurements. After that, `see_diff` returns only what changed: **about 30–40 tokens** when little did.
+- **Not just the web: the whole Windows desktop.** Chrome and Edge (including logged-in tabs), File Explorer, Office, Settings, Notepad, Electron apps such as VS Code, Slack and Discord, and canvases, games and video through OCR. No browser extension, per-site API or cloud service.
 - **Model-agnostic.** It is a standard MCP server, so the same binary serves Gemini, Claude, GPT-based hosts or your own agent. Models that accept audio input (for example Gemini) can listen to the WAV clips that `listen` / `watch` produce. Text-only models still get Eye + Action.
 - **Zero runtime dependencies.** No Python, FFmpeg, Whisper or API keys. Only Windows APIs: UI Automation, WinRT OCR, WASAPI and SendInput.
 - **Safe by default.** Password values are masked, password managers are blocked, there's a `--read-only` mode, a failsafe corner, a kill-switch hotkey and an audit log.
@@ -51,12 +58,11 @@ Measured on Windows 10 at 1366×768 with `eyra bench` and the MCP server.
 
 | Mode | Chrome (GitHub page, ~100 elements) | Electron desktop app |
 |---|---|---|
-| MCP server, warm (`see`) | **22 ms** | ~25 ms |
-| MCP server, warm (`see_diff`) | **23 ms** | ~25 ms |
-| CLI, one-shot process | ~45 ms | ~65 ms |
-| OCR mode (`mode="ocr"`) | ~80 ms | ~80 ms |
+| MCP server, warm (`see`) | **~60 ms** | ~40 ms |
+| MCP server, warm (`see_diff`) | ~60 ms | ~40 ms |
+| OCR mode (`mode="ocr"`) | ~95 ms | ~115 ms |
 
-File Explorer showing a very large folder is the slowest case tested: ~195 ms.
+Medians on a 2018 laptop CPU (i7-8565U) with other programs running. A one-shot CLI call on the Electron app takes ~110 ms including process start. File Explorer is the slowest case tested: ~240 ms.
 
 ### Tokens per observation
 
@@ -71,7 +77,7 @@ Each window is compared with one screenshot of the same window (image tokens = w
 
 **How to read this:**
 - The first look at a very dense web page costs about as much as a screenshot, but it gives exact `#id`s and coordinates instead of pixels to guess.
-- The big savings come from the steps after that. A 20-step task that observes with `see_diff` costs about 900 + 19×40 ≈ **1.7k tokens instead of about 19–26k** with screenshots.
+- The big savings come from the steps after that. As an estimate, a 20-step task with small changes costs about 900 + 19×40 ≈ **1.7k tokens instead of about 19–26k** with screenshots. Steps that change a lot cost more.
 
 Run it on your own machine:
 
@@ -87,17 +93,33 @@ Five scripted desktop tasks, 5 runs each (Windows 10, 1366x768). The steps are s
 |---|---|---|---|---|---|
 | Type a sentence into Notepad and confirm it | 5/5 | 3 | 165 | 699 | 0.2 s |
 | Open Notepad's Edit menu and read its items | 5/5 | 5 | 308 | 699 | 0.6 s |
-| Fill a form field, tick a checkbox, press a button | 5/5 | 5 | 185 | 276 | 0.9 s |
+| Fill a form field, tick a checkbox, press a button | 5/5 | 5 | 184 | 276 | 0.9 s |
 | Find three files in a File Explorer folder | 5/5 | 1 | 671 | 1,326 | 1.5 s |
 | Wait for a status label to change and read it | 5/5 | 3 | 130 | 276 | 2.4 s |
 
 All 25 runs succeeded. The text cost of a window depends on what it shows, a screenshot's on its size: a small File Explorer window can still cost more as text than as a screenshot on the first look. The savings come from the steps after it. Reproduce with `powershell -ExecutionPolicy Bypass -File bench\run-tasks.ps1`.
 
+### EYRA vs Windows-MCP
+
+[Windows-MCP](https://github.com/CursorTouch/Windows-MCP) is the best-known MCP server for Windows. Six scripted tasks were run through both on the same PC (3–5 runs each), with success checked by the harness:
+
+| Task | EYRA tokens | Windows-MCP tokens | EYRA success | Windows-MCP success |
+|---|---|---|---|---|
+| Fill a form | 189 | 1,063 | 5/5 | 5/5 |
+| Type in Notepad | 193 | 659 | 5/5 | 5/5 |
+| Open a Notepad menu | 338 | 1,403 | 5/5 | 5/5 |
+| Find files in File Explorer | 716 | 2,706 | 3/3 | 3/3 |
+| Wait for a text to change | 126 | 2,048 | 3/3 | 3/3 |
+| Web form in a freshly started Chrome | 344 | 1,012 | 5/5 | 3/5 |
+| **Total** | **1,906** | **8,891** | | |
+
+This is our own small benchmark on one PC, with Windows-MCP 0.9.1. Windows-MCP also covers things EYRA doesn't, such as files, processes, the registry and PowerShell. Method, timings, caveats and scripts: [`bench/compare-windows-mcp`](bench/compare-windows-mcp/RESULTS.md).
+
 ## When to use EYRA (and when not)
 
 | Task | Best tool |
 |---|---|
-| Native Windows apps (Explorer, Office, Settings, Telegram, WinForms/WPF/UWP) | **EYRA** |
+| Native Windows apps (Explorer, Office, Settings, WinForms/WPF/UWP) | **EYRA** |
 | Electron apps (VS Code, Slack, Discord, Teams) | **EYRA** |
 | Repeatedly watching the same window for changes | **EYRA** `see_diff` / `wait_change` |
 | Canvas, games, remote desktop, video | **EYRA** `see(mode="ocr")` / `screenshot(diff_only)` |
@@ -157,7 +179,7 @@ Requirements: Windows 10/11 and a stable Rust toolchain (MSVC or GNU). Official 
 
 ```powershell
 cargo build --release
-# -> target\release\eyra.exe (~1.9 MB, no DLLs needed)
+# -> target\release\eyra.exe (~2 MB, no DLLs needed)
 cargo test --release
 ```
 

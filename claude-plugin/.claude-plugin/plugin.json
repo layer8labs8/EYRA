@@ -1,8 +1,8 @@
 {
   "name": "eyra",
   "displayName": "EYRA",
-  "version": "0.4.0",
-  "description": "Eye + Ear + Action for Windows: see any app as compact text (UI Automation + OCR), hear system audio and the mic, and control mouse and keyboard.",
+  "version": "0.5.0",
+  "description": "Windows MCP server for AI agents: read any app as compact text (UI Automation + OCR), hear system audio and the mic, and control mouse and keyboard.",
   "author": {
     "name": "layer8labs8",
     "url": "https://github.com/layer8labs8"
@@ -12,6 +12,8 @@
   "license": "Apache-2.0",
   "keywords": [
     "windows",
+    "mcp-server",
+    "windows-automation",
     "desktop-automation",
     "ui-automation",
     "computer-use",
@@ -19,7 +21,7 @@
     "accessibility",
     "audio"
   ],
-  "mcpServers": "https://github.com/layer8labs8/EYRA/releases/download/v0.4.0/eyra-0.4.0.mcpb",
+  "mcpServers": "https://github.com/layer8labs8/EYRA/releases/download/v0.5.0/eyra-0.5.0.mcpb",
   "network": {
     "hosts": []
   }

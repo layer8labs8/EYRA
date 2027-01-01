@@ -2,7 +2,7 @@
 name: eyra
 description: >-
   OS-level Eye + Ear + Action skill powered by the EYRA Rust MCP server (`eyra.exe`).
-  Use whenever you need to see real desktop windows, read screen controls as exact text (see_diff: ~97% fewer tokens than screenshots),
+  Use whenever you need to see real desktop windows, read screen controls as exact text (see_diff: about 30-40 tokens when little changed),
   hear system playback or microphone audio without subtitles, watch video/audio timelines together,
   or control Windows apps via background UIA and physical SendInput.
 ---
@@ -11,10 +11,10 @@ description: >-
 
 ## Core Low-Token Workflow (Always Follow This Order)
 
-1. **Start with text, not screenshots (exact coordinates; 20–80% fewer tokens on the first look):**
+1. **Start with text, not screenshots (exact coordinates; usually fewer tokens than a screenshot, even on the first look):**
    - Call `list_windows` to find the target window (`hwnd`, process, title).
    - Call `see(window=..., mode="auto", interactive_only=true)` to get the cheapest compact numbered map (`#1 btn "Pause" @412,630`, `#2 inp "Search" @700,48`; button runs share a line: `btns #3 "Copy" #4 "Cut"`). Use `coords="rect"` only when you need element sizes.
-   - On subsequent turns in the same window, call `see_diff` instead of `see` (~97% token savings; usually under 40 tokens). Element `#id`s refer to the latest `see`/`see_diff` of that window.
+   - On subsequent turns in the same window, call `see_diff` instead of `see` (about 30–40 tokens when little changed). Element `#id`s refer to the latest `see`/`see_diff` of that window.
 2. **Use L2 WinRT OCR when UIA is sparse:**
    - For Electron/canvas/game windows where `see(mode="uia")` returns only titlebar controls, call `see(window=..., mode="ocr")` to get exact bounding boxes for visible text with zero image tokens.
 3. **Use `screenshot` only when visual understanding is actually needed:**
