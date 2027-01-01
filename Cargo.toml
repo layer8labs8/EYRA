@@ -1,9 +1,11 @@
 [package]
 name = "eyra"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
-description = "EYRA (Eye + Ear + Action): Single-binary Windows OS-level vision, audio capture, watch-together timeline, and input automation MCP server & CLI in pure Rust."
+description = "Windows MCP server for AI agents: read any app as compact text (UI Automation + OCR), hear system audio and the mic, and control mouse and keyboard."
 license = "Apache-2.0"
+repository = "https://github.com/layer8labs8/EYRA"
+keywords = ["mcp", "windows", "ui-automation", "computer-use", "ocr"]
 
 [[bin]]
 name = "eyra"

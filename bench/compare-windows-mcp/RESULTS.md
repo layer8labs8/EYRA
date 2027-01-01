@@ -1,6 +1,6 @@
 # EYRA vs Windows-MCP
 
-Measured on 2026-12-31: EYRA development build after 0.4.0 (0.4.0 itself needed 2,712 tokens in total) and Windows-MCP 0.9.1 (Python 3.14, telemetry off), Windows 10 Home 19045, 1366x768. Scripted steps, no LLM in the loop. Success is checked by the harness (window text or title), not by the tool's own answer.
+Measured on 2026-12-31: EYRA 0.5.0 before release (0.4.0 needed 2,712 tokens in total) and Windows-MCP 0.9.1 (Python 3.14, telemetry off), Windows 10 Home 19045, 1366x768. Scripted steps, no LLM in the loop. Success is checked by the harness (window text or title), not by the tool's own answer.
 
 | Task | EYRA success | Windows-MCP success | EYRA tokens | Windows-MCP tokens | EYRA tool time | Windows-MCP tool time |
 |---|---|---|---|---|---|---|

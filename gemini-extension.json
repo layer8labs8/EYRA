@@ -1,7 +1,7 @@
 {
   "name": "eyra",
-  "version": "0.4.0",
-  "description": "Eye + Ear + Action for Windows: see any app as compact text (UI Automation + OCR), hear system audio and the mic, and control mouse and keyboard.",
+  "version": "0.5.0",
+  "description": "Windows MCP server for AI agents: read any app as compact text (UI Automation + OCR), hear system audio and the mic, and control mouse and keyboard.",
   "mcpServers": {
     "eyra": {
       "command": "${extensionPath}${/}eyra.exe",

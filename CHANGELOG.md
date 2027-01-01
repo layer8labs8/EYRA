@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 ### Fixed
 - **Content missing in deeply nested apps:** `see` stopped 14 levels down, so Electron apps and some
@@ -19,6 +19,8 @@
 - `bench/compare-windows-mcp`: the same six tasks through EYRA and Windows-MCP.
 - The 0.4.0 note said a covered Chrome window doesn't render its page. That isn't generally true:
   covered windows were read fine in later tests. README corrected.
+- README: comparison with Windows-MCP, latency measured again (the earlier 22 ms wasn't reproducible;
+  0.4.0 and 0.5.0 are equally fast side by side), and untested browser claims removed.
 
 ## 0.4.0
 

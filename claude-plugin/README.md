@@ -1,6 +1,6 @@
 # EYRA plugin
 
-EYRA gives Claude eyes, ears and hands on the Windows desktop. It reads any window (Chrome, Edge, File Explorer, Office, Settings, Electron apps such as VS Code or Discord, and games through OCR) as a compact numbered map of the controls on screen. Claude then clicks and types by element number instead of guessing pixel positions from screenshots. After each step, `see_diff` returns only what changed, which usually costs fewer than 40 tokens. EYRA can also record system audio and the microphone as short WAV clips.
+EYRA gives Claude eyes, ears and hands on the Windows desktop. It reads any window (Chrome, Edge, File Explorer, Office, Settings, Electron apps such as VS Code or Discord, and games through OCR) as a compact numbered map of the controls on screen. Claude then clicks and types by element number instead of guessing pixel positions from screenshots. After each step, `see_diff` returns only what changed, which costs about 30–40 tokens when little changed. EYRA can also record system audio and the microphone as short WAV clips.
 
 This plugin adds two things:
 
